@@ -57,6 +57,13 @@ def get_branches(limit=SHOW_BRANCHES):
     return [(b, subjects.get(b, "")) for b in ordered]
 
 
+def get_term_width():
+    try:
+        return os.get_terminal_size().columns
+    except OSError:
+        return 80
+
+
 def read_key():
     fd = sys.stdin.fileno()
     old = termios.tcgetattr(fd)
@@ -80,10 +87,22 @@ def multiselect(options):
     sys.stdout.flush()
 
     def render():
+        term_width = get_term_width()
         for i, item in enumerate(options):
             name, subject = item if isinstance(item, tuple) else (item, "")
             mark = "x" if selected[i] else " "
-            label = f"{name}  \033[2m{subject}\033[22m" if subject else name
+            available = term_width - 6  # "  [x] " prefix
+            if subject:
+                subject_space = available - len(name) - 2
+                if subject_space <= 0:
+                    disp_name = name[:available - 1] + "…" if len(name) > available else name
+                    label = disp_name
+                else:
+                    disp_subject = subject[:subject_space - 1] + "…" if len(subject) > subject_space else subject
+                    label = f"{name}  \033[2m{disp_subject}\033[22m"
+            else:
+                disp_name = name[:available - 1] + "…" if len(name) > available else name
+                label = disp_name
             if i == cursor:
                 sys.stdout.write(f"\033[1;32m> [{mark}] {label}\033[0m\n")
             else:
@@ -138,11 +157,14 @@ def singleselect(options):
     sys.stdout.flush()
 
     def render():
+        term_width = get_term_width()
         for i, opt in enumerate(options):
+            available = term_width - 2  # "> " prefix
+            disp = opt[:available - 1] + "…" if len(opt) > available else opt
             if i == cursor:
-                sys.stdout.write(f"\033[1;32m> {opt}\033[0m\n")
+                sys.stdout.write(f"\033[1;32m> {disp}\033[0m\n")
             else:
-                sys.stdout.write(f"  {opt}\n")
+                sys.stdout.write(f"  {disp}\n")
         sys.stdout.write(f"\033[{len(options)}A")
         sys.stdout.flush()
 

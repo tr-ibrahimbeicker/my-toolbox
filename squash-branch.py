@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Squash all commits on the current branch into a fresh -pr branch and force push."""
 
+import argparse
 import subprocess
 import sys
 
@@ -13,14 +14,49 @@ def run(cmd, check=True):
     return result
 
 
-def main():
-    branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"]).stdout.strip()
-    last_msg = run(["git", "log", "-1", "--pretty=%B"]).stdout.strip()
-    pr_branch = f"{branch}-pr"
+def get_git_config(key):
+    result = run(["git", "config", "--get", key], check=False)
+    return result.stdout.strip() or None
 
-    print("--- Fetching latest from upstream master ---")
-    run(["git", "checkout", "master"])
-    run(["git", "pull", "upstream", "master"])
+
+def set_git_config(key, value):
+    run(["git", "config", key, value])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("pr_branch", nargs="?", help="name of the branch where the squashed commit will go (default: saved value, or <current-branch>-pr)")
+    parser.add_argument("--target", default="master", help="target branch to base the squash off (default: master)")
+    args = parser.parse_args()
+
+    branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"]).stdout.strip()
+    target = args.target
+
+    pr_branch_key = f"branch.{branch}.squash-pr-branch"
+    saved_pr_branch = get_git_config(pr_branch_key)
+    pr_branch = args.pr_branch or saved_pr_branch or f"{branch}-pr"
+    if pr_branch != saved_pr_branch:
+        set_git_config(pr_branch_key, pr_branch)
+
+    exists = run(["git", "rev-parse", "--verify", target], check=False).returncode == 0
+    if not exists:
+        print(f"Error: branch '{target}' does not exist.", file=sys.stderr)
+        sys.exit(1)
+
+    pr_branch_exists = run(["git", "rev-parse", "--verify", pr_branch], check=False).returncode == 0
+    if pr_branch_exists:
+        commit_msg = run(["git", "log", "-1", "--pretty=%B", pr_branch]).stdout.strip()
+        print(f"--- Reusing commit message from existing {pr_branch} ---")
+    else:
+        last_msg = run(["git", "log", "-1", "--pretty=%B"]).stdout.strip()
+        entered = input(f"Commit message for new PR branch [{last_msg}]: ").strip()
+        commit_msg = entered or last_msg
+
+    remote = get_git_config(f"branch.{target}.remote") or "origin"
+
+    print(f"--- Fetching latest from {remote} {target} ---")
+    run(["git", "checkout", target])
+    run(["git", "pull", remote, target])
 
     print(f"--- Creating branch {pr_branch} ---")
     run(["git", "branch", "-D", pr_branch], check=False)
@@ -29,10 +65,10 @@ def main():
     print(f"--- Squash merging {branch} into {pr_branch} ---")
     run(["git", "merge", "--squash", branch])
 
-    run(["git", "commit", "-m", last_msg])
+    run(["git", "commit", "-m", commit_msg])
 
-    print("--- Force pushing to origin ---")
-    run(["git", "push", "origin", pr_branch, "--force"])
+    print(f"--- Force pushing to {remote} ---")
+    run(["git", "push", remote, pr_branch, "--force"])
 
     print(f"--- Returning to {branch} ---")
     run(["git", "checkout", branch])
