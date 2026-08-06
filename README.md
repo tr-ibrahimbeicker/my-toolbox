@@ -36,7 +36,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 
 - Python 3
 - Git
-- `GITHUB_TOKEN` env var (only for `checkout-pr` with PR URLs)
+- GitHub CLI (`gh`), logged in (only for `checkout-pr` with PR URLs)
 
 ---
 
@@ -49,7 +49,7 @@ Interactive terminal tool for selecting and merging local branches into a `dev-e
 **What it does:**
 
 1. Asks whether to create a fresh `dev-environment` from `upstream/master` or reuse the existing one
-2. Lists your most recently checked-out local branches
+2. Lists your most recently checked-out local branches (start typing to search all local branches by name or commit subject; matches are capped to 10 at a time, so keep typing to narrow down)
 3. Lets you select one or more branches with a keyboard-driven multi-select UI
 4. Merges each selected branch into `dev-environment` with `--no-ff`
 
@@ -57,17 +57,18 @@ Interactive terminal tool for selecting and merging local branches into a `dev-e
 
 ```bash
 merge-to-dev
-merge-to-dev -n 15   # show 15 recent branches instead of 10
 ```
 
 **Controls:**
 
-| Key        | Action                  |
-|------------|-------------------------|
-| `↑` / `↓` | Move cursor             |
-| `Space`    | Toggle branch selection |
-| `Enter`    | Confirm                 |
-| `Ctrl+C`   | Cancel / exit           |
+| Key            | Action                              |
+|----------------|--------------------------------------|
+| `↑` / `↓`     | Move cursor                         |
+| Any letter/digit | Filter branches by name/subject   |
+| `Backspace`    | Edit search query                   |
+| `Space`        | Toggle branch selection             |
+| `Enter`        | Confirm                             |
+| `Ctrl+C`       | Cancel / exit                       |
 
 ---
 
@@ -98,7 +99,7 @@ Checks out a branch from another developer's fork directly from a GitHub URL.
 
 Accepts two URL formats:
 
-- **PR URL** — resolves the fork and branch via the GitHub API (requires `GITHUB_TOKEN`)
+- **PR URL** — resolves the fork and branch via `gh pr view` (requires `gh` to be logged in)
 - **Branch URL** — derives everything from the URL, no API call needed
 
 The branch is checked out locally as `{fork_owner}/{branch}`.

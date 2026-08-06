@@ -52,11 +52,12 @@ def main():
         entered = input(f"Commit message for new PR branch [{last_msg}]: ").strip()
         commit_msg = entered or last_msg
 
-    remote = get_git_config(f"branch.{target}.remote") or "origin"
+    target_remote = get_git_config(f"branch.{target}.remote") or "origin"
+    push_remote = get_git_config(f"branch.{pr_branch}.remote") or "origin"
 
-    print(f"--- Fetching latest from {remote} {target} ---")
+    print(f"--- Fetching latest from {target_remote} {target} ---")
     run(["git", "checkout", target])
-    run(["git", "pull", remote, target])
+    run(["git", "pull", target_remote, target])
 
     print(f"--- Creating branch {pr_branch} ---")
     run(["git", "branch", "-D", pr_branch], check=False)
@@ -67,8 +68,8 @@ def main():
 
     run(["git", "commit", "-m", commit_msg])
 
-    print(f"--- Force pushing to {remote} ---")
-    run(["git", "push", remote, pr_branch, "--force"])
+    print(f"--- Force pushing to {push_remote} ---")
+    run(["git", "push", push_remote, pr_branch, "--force"])
 
     print(f"--- Returning to {branch} ---")
     run(["git", "checkout", branch])

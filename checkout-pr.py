@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """Check out a branch from a GitHub PR URL or branch URL."""
 
-import os
+import json
 import re
 import subprocess
 import sys
-import urllib.request
-import json
 
 
 def run(cmd, check=True):
@@ -17,26 +15,17 @@ def run(cmd, check=True):
     return result
 
 
-def github_api(path, token):
-    url = f"https://api.github.com{path}"
-    req = urllib.request.Request(url, headers={
-        "Authorization": f"Bearer {token}",
-        "Accept": "application/vnd.github+json",
-    })
-    with urllib.request.urlopen(req) as resp:
-        return json.loads(resp.read())
-
-
 def to_ssh_url(owner, repo):
     return f"git@github.com:{owner}/{repo}.git"
 
 
-def resolve_pr(owner, repo, pr_number, token):
-    print(f"Fetching PR #{pr_number} info from {owner}/{repo}...")
-    pr = github_api(f"/repos/{owner}/{repo}/pulls/{pr_number}", token)
-    fork_owner = pr["head"]["repo"]["owner"]["login"]
-    fork_repo = pr["head"]["repo"]["name"]
-    branch = pr["head"]["ref"]
+def resolve_pr(url):
+    print(f"Fetching PR info via gh for {url}...")
+    result = run(["gh", "pr", "view", url, "--json", "headRefName,headRepositoryOwner,headRepository"])
+    pr = json.loads(result.stdout)
+    fork_owner = pr["headRepositoryOwner"]["login"]
+    fork_repo = pr["headRepository"]["name"]
+    branch = pr["headRefName"]
     return fork_owner, to_ssh_url(fork_owner, fork_repo), branch
 
 
@@ -57,12 +46,7 @@ def main():
     branch_match = re.match(r"https://github\.com/([^/]+)/([^/]+)/tree/(.+)", url)
 
     if pr_match:
-        token = os.environ.get("GITHUB_TOKEN")
-        if not token:
-            print("Error: GITHUB_TOKEN environment variable is not set", file=sys.stderr)
-            sys.exit(1)
-        owner, repo, pr_number = pr_match.groups()
-        fork_owner, fork_clone_url, branch = resolve_pr(owner, repo, pr_number, token)
+        fork_owner, fork_clone_url, branch = resolve_pr(url)
     elif branch_match:
         owner, repo, branch = branch_match.groups()
         fork_owner, fork_clone_url, branch = resolve_branch_url(owner, repo, branch)
